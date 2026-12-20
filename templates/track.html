@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Проверка статуса заявки — Северный Завоз{% endblock %}
+
+{% block content %}
+<section class="card">
+  <h1>Проверка статуса заявки</h1>
+  <form method="get" action="/track" class="inline-form">
+    <input type="text" name="code" value="{{ code }}" placeholder="Введите код, например ORD-A1B2C3" required>
+    <button type="submit" class="btn btn-primary">Найти</button>
+  </form>
+</section>
+
+{% if code %}
+  {% if order %}
+    <section class="card">
+      <div class="order-head">
+        <h2>Заявка {{ order.code }}</h2>
+        {% if order.status == 'confirmed' %}
+          <span class="badge badge-ok">Подтверждена (место забронировано)</span>
+        {% else %}
+          <span class="badge badge-cancel">Отменена</span>
+        {% endif %}
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <p><strong>Направление:</strong> {{ order.direction_name }}</p>
+          <p><strong>Назначенный рейс:</strong> #{{ order.trip_id }} (отправление {{ order.departure_at }})</p>
+          <p><strong>Заказчик:</strong> {{ order.customer_name }} ({{ order.customer_contact }})</p>
+        </div>
+        <div>
+          <p><strong>Общий вес:</strong> {{ "%.3f"|format(order.total_weight_g / 1000) }} кг</p>
+          <p><strong>Общий объём:</strong> {{ "%.4f"|format(order.total_volume_dm3 / 1000) }} м3</p>
+          <p><strong>Расчёт доставки:</strong> {{ order.delivery_cost_rub }} руб ({{ "по весу" if order.billing_basis == "weight" else "по объёму" }})</p>
+          <p class="total-line">Итого к оплате: <strong>{{ order.total_sum_rub }} руб</strong></p>
+        </div>
+      </div>
+
+      <h3>Состав заявки</h3>
+      <div class="track-table-wrap">
+        <table class="table track-table">
+          <thead>
+            <tr>
+              <th>Позиция</th>
+              <th>Кол-во</th>
+              <th>Вес ед. (кг)</th>
+              <th>Объём ед. (м3)</th>
+              <th>Цена ед.</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in items %}
+            <tr>
+              <td>
+                {{ item.title }}
+                {% if item.is_custom %}
+                <span class="tag">свой груз</span>
+                {% endif %}
+              </td>
+              <td>{{ item.qty }}</td>
+              <td>{{ "%.3f"|format(item.weight_g / 1000) }}</td>
+              <td>{{ "%.4f"|format(item.volume_dm3 / 1000) }}</td>
+              <td>{{ item.price_rub }} руб</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {% else %}
+    <section class="card alert-err">
+      Заявка с кодом <strong>{{ code }}</strong> не найдена. Проверьте правильность ввода.
+    </section>
+  {% endif %}
+{% endif %}
+{% endblock %}

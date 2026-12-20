@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+{% block title %}Кабинет диспетчера — Северный Завоз{% endblock %}
+
+{% block content %}
+<div class="dispatch-head">
+  <div>
+    <h1>Панель управления перевозками</h1>
+    <p class="muted">Контроль загрузки фур, управление рейсами и каталогом товаров</p>
+  </div>
+  <div class="dispatch-actions">
+    <form method="post" action="/dispatch/demo/reset" style="display:inline;">
+      <button type="submit" class="btn btn-secondary">Сбросить демо-сценарий (2 рейса)</button>
+    </form>
+    <a href="/dispatch/logout" class="btn btn-outline">Выйти</a>
+  </div>
+</div>
+
+{% if msg %}<div class="alert-ok mb-16">{{ msg }}</div>{% endif %}
+{% if err %}<div class="alert-err mb-16">{{ err }}</div>{% endif %}
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Выручка (активные)</div>
+    <div class="kpi-val">{{ kpi.revenue }} ₽</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Подтверждённых заявок</div>
+    <div class="kpi-val">{{ kpi.active_count }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Грузов в работе</div>
+    <div class="kpi-val">{{ kpi.total_weight_kg }} кг</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Открытых рейсов</div>
+    <div class="kpi-val">{{ kpi.open_trips }}</div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <h2>Создать новый рейс</h2>
+    <form method="post" action="/dispatch/trips/create">
+      <div class="form-group">
+        <label>Направление</label>
+        <select name="direction_id" class="input-full">
+          {% for d in directions %}
+            <option value="{{ d.id }}">{{ d.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Дата и время отправления</label>
+        <input type="datetime-local" name="departure_at" class="input-full" required>
+      </div>
+      <button type="submit" class="btn btn-primary">Добавить рейс</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Добавить товар на витрину</h2>
+    <form method="post" action="/dispatch/products/create">
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Название товара</label>
+          <input type="text" name="name" placeholder="Крупа гречневая (25 кг)" class="input-full" required>
+        </div>
+        <div class="form-group">
+          <label>Единица (мешок/ящик)</label>
+          <input type="text" name="unit" placeholder="мешок" class="input-full" required>
+        </div>
+      </div>
+      <div class="grid-3">
+        <div class="form-group">
+          <label>Цена (руб)</label>
+          <input type="number" name="price_rub" min="1" value="1500" class="input-full" required>
+        </div>
+        <div class="form-group">
+          <label>Вес (кг)</label>
+          <input type="number" name="weight_kg" step="0.1" min="0.1" value="25" class="input-full" required>
+        </div>
+        <div class="form-group">
+          <label>Объём (м3)</label>
+          <input type="number" name="volume_m3" step="0.001" min="0.001" value="0.04" class="input-full" required>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary">Добавить на витрину</button>
+    </form>
+  </section>
+</div>
+
+<section class="card">
+  <h2>Управление товарами витрины</h2>
+  <div class="products-chips">
+    {% for p in products %}
+      <div class="prod-chip {{ '' if p.active else 'prod-chip-off' }}">
+        <span>{{ p.name }} ({{ p.price_rub }} ₽)</span>
+        <form method="post" action="/dispatch/products/{{ p.id }}/toggle">
+          <button type="submit" class="btn btn-sm btn-outline">
+            {{ "Скрыть" if p.active else "Вернуть" }}
+          </button>
+        </form>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% for t in trips %}
+  {% set w_pct = ((t.used_weight_g / t.max_weight_g) * 100)|round(1) %}
+  {% set v_pct = ((t.used_volume_dm3 / t.max_volume_dm3) * 100)|round(1) %}
+  <section class="card">
+    <div class="order-head">
+      <div>
+        <h2>
+          Рейс #{{ t.id }} — {{ t.direction_name }}
+          {% if t.status == 'open' %}
+            <span class="badge badge-ok">Открыт приём</span>
+          {% else %}
+            <span class="badge badge-cancel">Отправлен (закрыт)</span>
+          {% endif %}
+        </h2>
+        <p class="muted">Отправление: <strong>{{ t.departure_at }}</strong></p>
+      </div>
+      <div class="dispatch-actions">
+        <a href="/dispatch/trips/{{ t.id }}/export.csv" class="btn btn-outline">Манифест (CSV)</a>
+        {% if t.status == 'open' %}
+          <form method="post" action="/dispatch/trips/{{ t.id }}/close" style="display:inline;" onsubmit="return confirm('Закрыть приём заявок и отправить рейс в путь?')">
+            <button type="submit" class="btn btn-secondary">Отправить рейс</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="bars-box">
+      <div class="bar-row">
+        <div class="bar-label">
+          <span>Вес: {{ "%.1f"|format(t.used_weight_g / 1000) }} / {{ "%.0f"|format(t.max_weight_g / 1000) }} кг</span>
+          <span>Остаток: <strong>{{ "%.1f"|format((t.max_weight_g - t.used_weight_g) / 1000) }} кг</strong> ({{ w_pct }}%)</span>
+        </div>
+        <div class="progress"><div class="progress-fill" style="width: {{ w_pct }}%"></div></div>
+      </div>
+
+      <div class="bar-row">
+        <div class="bar-label">
+          <span>Объём: {{ "%.2f"|format(t.used_volume_dm3 / 1000) }} / {{ "%.0f"|format(t.max_volume_dm3 / 1000) }} м3</span>
+          <span>Остаток: <strong>{{ "%.2f"|format((t.max_volume_dm3 - t.used_volume_dm3) / 1000) }} м3</strong> ({{ v_pct }}%)</span>
+        </div>
+        <div class="progress"><div class="progress-fill progress-vol" style="width: {{ v_pct }}%"></div></div>
+      </div>
+    </div>
+
+    {% set trip_orders = orders_by_trip.get(t.id, []) %}
+    {% if trip_orders %}
+    <div class="table-wrap dispatch-table-wrap">
+      <table class="table mt-16">
+        <thead>
+          <tr>
+            <th>Код</th>
+            <th>Заказчик</th>
+            <th>Вес / Объём</th>
+            <th>Сумма</th>
+            <th>Статус</th>
+            <th>Управление</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for o in trip_orders %}
+          <tr>
+            <td><a href="/track?code={{ o.code }}"><strong>{{ o.code }}</strong></a></td>
+            <td>{{ o.customer_name }}<br><span class="muted">{{ o.customer_contact }}</span></td>
+            <td>{{ "%.2f"|format(o.total_weight_g / 1000) }} кг / {{ "%.3f"|format(o.total_volume_dm3 / 1000) }} м3</td>
+            <td>{{ o.total_sum_rub }} ₽</td>
+            <td>
+              {% if o.status == 'confirmed' %}
+                <span class="badge badge-ok">Активна</span>
+              {% else %}
+                <span class="badge badge-cancel">Отменена</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if o.status == 'confirmed' %}
+                <div class="action-stack">
+                  <form method="post" action="/dispatch/orders/{{ o.id }}/transfer" class="mini-form">
+                    <select name="target_trip_id" required>
+                      {% for other in trips %}
+                        {% if other.id != t.id and other.direction_id == t.direction_id and other.status == 'open' %}
+                          <option value="{{ other.id }}">
+                            Рейс #{{ other.id }} (ост. {{ "%.0f"|format((other.max_weight_g - other.used_weight_g)/1000) }} кг)
+                          </option>
+                        {% endif %}
+                      {% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-sm btn-secondary">Перенести</button>
+                  </form>
+                  <form method="post" action="/dispatch/orders/{{ o.id }}/cancel" onsubmit="return confirm('Отменить заявку и вернуть место на рейс?')">
+                    <button type="submit" class="btn btn-sm btn-danger">Отменить</button>
+                  </form>
+                </div>
+              {% else %}
+                <span class="muted">—</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <p class="muted mt-16">На этот рейс пока нет заявок.</p>
+    {% endif %}
+  </section>
+{% endfor %}
+
+<section class="card">
+  <h2>Журнал событий (аудит)</h2>
+  <ul class="log-list">
+    {% for l in logs %}
+      <li><span class="muted">{{ l.created_at }}</span> — <strong>{{ l.action }}</strong>: {{ l.details }}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

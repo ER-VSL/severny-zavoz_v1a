@@ -1,0 +1,733 @@
+
+{% extends "base.html" %}
+{% block title %}Оптовая витрина — Северный Завоз{% endblock %}
+
+{% block content %}
+
+<!-- Главный экран -->
+<section class="hero-banner">
+  <div class="hero-content">
+    <div class="hero-label">СЕВЕРНАЯ ЛОГИСТИКА</div>
+
+    <h1>Доставка грузов<br>в северные улусы Якутии</h1>
+
+    <p>
+      Выбирайте товары из каталога или добавляйте собственный груз.
+      Рассчитайте стоимость перевозки и забронируйте место в рейсе.
+    </p>
+
+    <div class="hero-features">
+      <span>✓ Автоматический расчёт</span>
+      <span>✓ Подбор рейса</span>
+      <span>✓ Отслеживание заявки</span>
+    </div>
+  </div>
+
+  <div class="hero-controls">
+    <label for="directionSelect">Куда доставить груз?</label>
+
+    <select id="directionSelect" onchange="recalcOrder()">
+      {% for d in directions %}
+        <option value="{{ d.id }}">{{ d.name }}</option>
+      {% endfor %}
+    </select>
+
+    <div class="hero-control-note">
+      Выберите направление для подбора подходящего рейса.
+    </div>
+  </div>
+</section>
+
+
+<!-- Каталог и корзина -->
+<div class="market-layout">
+
+  <div class="market-main">
+
+    <!-- Каталог -->
+    <section class="catalog-section">
+
+      <div class="flex-between section-heading">
+        <div>
+          <h2>Каталог товаров</h2>
+          <p class="section-subtitle">
+            Выберите необходимые товары и укажите количество.
+          </p>
+        </div>
+
+        <span class="badge info">Оптовая витрина</span>
+      </div>
+
+      <div class="toolbar card">
+        <div class="search-wrap">
+          <span class="search-icon">⌕</span>
+          <input
+            type="text"
+            id="searchInput"
+            placeholder="Найти товар по названию..."
+            oninput="filterProducts()"
+          >
+        </div>
+
+        <button
+          type="button"
+          class="btn btn-secondary"
+          onclick="fillDemoOrder()"
+        >
+          Тестовый заказ
+        </button>
+      </div>
+
+      <section class="products-grid" id="productsGrid">
+
+        {% for p in products %}
+        <article
+          class="product-card"
+          data-id="{{ p.id }}"
+          data-title="{{ p.name }}"
+          data-weight="{{ p.weight_g }}"
+          data-volume="{{ p.volume_dm3 }}"
+          data-price="{{ p.price_rub }}"
+        >
+
+          <div class="product-img-wrap">
+            <img
+            src="{{ p.image_url.rsplit('.', 1)[0] }}.webp"
+            data-fallback-src="{{ p.image_url }}"
+            alt="{{ p.name }}"
+            class="product-img"
+            loading="lazy"
+            decoding="async"
+            onerror="this.onerror=null; this.src=this.dataset.fallbackSrc;"
+            >
+            <span class="unit-badge">{{ p.unit }}</span>
+          </div>
+
+
+          <div class="product-body">
+
+            <h3>{{ p.name }}</h3>
+
+            <div class="specs-row">
+              <span>
+                Вес:
+                <strong>{{ "%.2f"|format(p.weight_g / 1000) }} кг</strong>
+              </span>
+
+              <span>
+                Объём:
+                <strong>{{ "%.3f"|format(p.volume_dm3 / 1000) }} м³</strong>
+              </span>
+            </div>
+
+            <div class="card-bottom">
+
+              <div class="price-tag">
+                {{ p.price_rub }} ₽
+              </div>
+
+              <div class="stepper">
+                <button
+                  type="button"
+                  class="step-btn"
+                  aria-label="Уменьшить количество"
+                  onclick="changeQty(this, -1)"
+                >−</button>
+
+                <input
+                  type="number"
+                  min="0"
+                  value="0"
+                  class="qty-input product-qty"
+                  aria-label="Количество товара"
+                  oninput="recalcOrder()"
+                >
+
+                <button
+                  type="button"
+                  class="step-btn"
+                  aria-label="Увеличить количество"
+                  onclick="changeQty(this, 1)"
+                >+</button>
+              </div>
+
+            </div>
+          </div>
+        </article>
+        {% endfor %}
+
+      </section>
+
+    </section>
+
+
+    <!-- Нестандартный груз -->
+    <section class="card custom-cargo-section">
+
+      <div class="custom-cargo-heading">
+        <div>
+          <span class="badge warning">Индивидуальный груз</span>
+          <h2>Добавить свой груз</h2>
+          <p class="section-subtitle">
+            Если нужного товара нет в каталоге, добавьте его вручную.
+          </p>
+        </div>
+      </div>
+      
+      
+      
+<div class="custom-grid">
+
+  <div class="custom-field custom-field-title">
+    <label for="customTitle">Наименование груза</label>
+    <input
+      type="text"
+      id="customTitle"
+      placeholder="Например, коробка запчастей"
+    >
+  </div>
+
+  <div class="custom-field">
+    <label for="customQty">Количество мест</label>
+    <input
+      type="number"
+      id="customQty"
+      min="1"
+      step="1"
+      value="1"
+    >
+  </div>
+
+  <div class="custom-field">
+    <label for="customWeight">Вес одного места (кг)</label>
+    <input
+      type="number"
+      id="customWeight"
+      step="0.1"
+      min="0.1"
+      placeholder="15"
+    >
+  </div>
+
+  <div class="custom-dimensions">
+    <div class="custom-dimensions-heading">
+      <strong>Габариты одного места</strong>
+      <span>Размеры в метрах</span>
+    </div>
+
+    <div class="custom-dimensions-fields">
+
+      <div class="custom-field">
+        <label for="customLength">Длина</label>
+        <input
+          type="number"
+          id="customLength"
+          step="0.01"
+          min="0.01"
+          placeholder="2"
+          oninput="updateCustomVolumePreview()"
+        >
+      </div>
+
+      <div class="custom-dimension-separator">×</div>
+
+      <div class="custom-field">
+        <label for="customWidth">Ширина</label>
+        <input
+          type="number"
+          id="customWidth"
+          step="0.01"
+          min="0.01"
+          placeholder="0.5"
+          oninput="updateCustomVolumePreview()"
+        >
+      </div>
+
+      <div class="custom-dimension-separator">×</div>
+
+      <div class="custom-field">
+        <label for="customHeight">Высота</label>
+        <input
+          type="number"
+          id="customHeight"
+          step="0.01"
+          min="0.01"
+          placeholder="0.4"
+          oninput="updateCustomVolumePreview()"
+        >
+      </div>
+
+    </div>
+  </div>
+
+  <div class="custom-add-button">
+    <button
+      type="button"
+      class="btn btn-orange w-100"
+      onclick="addCustomItem()"
+    >
+      + Добавить груз
+    </button>
+  </div>
+
+</div>
+
+
+ 
+    
+    <div id="customVolumePreview" class="custom-volume-preview">
+  Укажите габариты, чтобы рассчитать объём одного места.
+</div>
+
+<div id="customList" class="custom-list"></div>
+
+</section>
+
+</div>
+
+
+  <!-- Корзина -->
+  <aside class="sticky-cart">
+
+    <div class="card cart-card">
+
+      <div class="cart-heading">
+        <span class="badge info">Ваш заказ</span>
+        <h2>Расчёт перевозки</h2>
+        <p class="section-subtitle">
+          Стоимость и подбор рейса обновляются автоматически.
+        </p>
+      </div>
+
+      <div id="tripMatchBox" class="trip-match-box">
+        Выберите товары для автоматического подбора рейса.
+      </div>
+
+      <div class="cart-lines">
+
+        <div class="cart-line">
+          <span>Общий вес</span>
+          <strong id="sumWeight">0 кг</strong>
+        </div>
+
+        <div class="cart-line">
+          <span>Общий объём</span>
+          <strong id="sumVolume">0 м³</strong>
+        </div>
+
+        <div class="cart-line">
+          <span>Стоимость товаров</span>
+          <strong id="sumGoods">0 ₽</strong>
+        </div>
+
+        <div class="cart-line">
+          <span>
+            Доставка
+            <span id="sumBasis" class="tag"></span>
+          </span>
+          <strong id="sumDelivery">0 ₽</strong>
+        </div>
+
+        <div class="cart-total">
+          <span>Итого к оплате</span>
+          <strong id="sumTotal">0 ₽</strong>
+        </div>
+
+      </div>
+
+      <div class="cart-customer">
+
+        <h3>Данные заказчика</h3>
+
+        <div class="form-group">
+          <label for="customerName">ФИО / ИП / ООО</label>
+          <input
+            type="text"
+            id="customerName"
+            placeholder="ИП Иванов И.И."
+            class="input-full"
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="customerContact">Телефон для связи</label>
+          <input
+            type="tel"
+            id="customerContact"
+            placeholder="+7 914 000-00-00"
+            class="input-full"
+          >
+        </div>
+
+      </div>
+
+      <button
+        type="button"
+        class="btn btn-orange w-100"
+        onclick="submitOrder()"
+      >
+        Забронировать место
+      </button>
+
+      <div id="orderResult" class="mt-20" aria-live="polite"></div>
+
+      <div class="cart-info">
+        <strong>Как рассчитывается доставка?</strong>
+        <p>
+          Система сравнивает стоимость перевозки по весу и объёму
+          и выбирает большее значение.
+        </p>
+      </div>
+
+    </div>
+
+  </aside>
+
+</div>
+
+
+<script>
+  const OPEN_TRIPS = [
+    {% for t in trips %}
+    {
+      id: {{ t.id }},
+      direction_id: {{ t.direction_id }},
+      departure_at: "{{ t.departure_at }}",
+      free_w_kg: {{ (t.max_weight_g - t.used_weight_g) / 1000 }},
+      free_v_m3: {{ (t.max_volume_dm3 - t.used_volume_dm3) / 1000 }}
+    },
+    {% endfor %}
+  ];
+
+  let customItems = [];
+
+  function changeQty(btn, delta) {
+    const input = btn.parentElement.querySelector(".product-qty");
+    const nextVal = Math.max(0, parseInt(input.value || "0", 10) + delta);
+    input.value = nextVal;
+    recalcOrder();
+  }
+
+  function filterProducts() {
+    const q = document.getElementById("searchInput").value.toLowerCase().trim();
+
+    document.querySelectorAll(".product-card").forEach(card => {
+      const title = card.dataset.title.toLowerCase();
+      card.style.display = title.includes(q) ? "" : "none";
+    });
+  }
+
+  function fillDemoOrder() {
+    const inputs = document.querySelectorAll(".product-qty");
+
+    inputs.forEach(inp => inp.value = 0);
+
+    if (inputs.length >= 2) {
+      inputs[0].value = 10;
+      inputs[1].value = 15;
+    }
+
+    document.getElementById("customerName").value = "ИП Захаров П.С.";
+    document.getElementById("customerContact").value = "+7 914 270-45-12";
+
+    recalcOrder();
+  }
+
+  function collectItems() {
+    const items = [];
+
+    document.querySelectorAll(".product-card").forEach(card => {
+      const qty = parseInt(card.querySelector(".product-qty").value || "0", 10);
+
+      if (qty > 0) {
+        items.push({
+          title: card.dataset.title,
+          qty: qty,
+          weight_g: parseInt(card.dataset.weight, 10),
+          volume_dm3: parseInt(card.dataset.volume, 10),
+          price_rub: parseInt(card.dataset.price, 10),
+          is_custom: 0
+        });
+      }
+    });
+
+    customItems.forEach(c => items.push(c));
+
+    return items;
+  }
+
+function updateCustomVolumePreview() {
+  const length = parseFloat(document.getElementById("customLength").value);
+  const width = parseFloat(document.getElementById("customWidth").value);
+  const height = parseFloat(document.getElementById("customHeight").value);
+
+  const preview = document.getElementById("customVolumePreview");
+
+  if (!length && !width && !height) {
+    preview.textContent = "Укажите габариты, чтобы рассчитать объём одного места.";
+    return;
+  }
+
+  if (
+    !Number.isFinite(length) || length <= 0 ||
+    !Number.isFinite(width) || width <= 0 ||
+    !Number.isFinite(height) || height <= 0
+  ) {
+    preview.textContent = "Заполните длину, ширину и высоту корректными значениями.";
+    return;
+  }
+
+  const volume = length * width * height;
+
+  preview.textContent = `Объём одного места: ${volume.toFixed(3)} м³`;
+}
+
+function addCustomItem() {
+  const title = document.getElementById("customTitle").value.trim();
+  const qty = parseInt(document.getElementById("customQty").value, 10);
+  const weightKg = parseFloat(document.getElementById("customWeight").value);
+
+  const length = parseFloat(document.getElementById("customLength").value);
+  const width = parseFloat(document.getElementById("customWidth").value);
+  const height = parseFloat(document.getElementById("customHeight").value);
+
+  if (
+    !title ||
+    !Number.isInteger(qty) || qty <= 0 ||
+    !Number.isFinite(weightKg) || weightKg <= 0 ||
+    !Number.isFinite(length) || length <= 0 ||
+    !Number.isFinite(width) || width <= 0 ||
+    !Number.isFinite(height) || height <= 0
+  ) {
+    alert("Заполните название, количество, вес и все три габарита корректно.");
+    return;
+  }
+
+  const volumeM3 = length * width * height;
+  const volumeDm3 = Math.ceil(volumeM3 * 1000);
+
+  if (!Number.isFinite(volumeM3) || volumeDm3 < 1) {
+    alert("Объём груза слишком мал или указан некорректно.");
+    return;
+  }
+
+  customItems.push({
+    title: title,
+    qty: qty,
+    weight_g: Math.round(weightKg * 1000),
+    volume_dm3: volumeDm3,
+    price_rub: 0,
+    is_custom: 1
+  });
+
+  document.getElementById("customTitle").value = "";
+  document.getElementById("customQty").value = "1";
+  document.getElementById("customWeight").value = "";
+  document.getElementById("customLength").value = "";
+  document.getElementById("customWidth").value = "";
+  document.getElementById("customHeight").value = "";
+
+  updateCustomVolumePreview();
+  renderCustomList();
+  recalcOrder();
+}
+
+
+
+  function removeCustomItem(idx) {
+    customItems.splice(idx, 1);
+    renderCustomList();
+    recalcOrder();
+  }
+
+
+function renderCustomList() {
+  const box = document.getElementById("customList");
+
+  box.innerHTML = customItems.map((c, i) => `
+    <article class="custom-pill">
+
+      <div class="custom-item-info">
+        <div class="custom-item-title">
+          <span class="custom-item-icon">📦</span>
+          <strong>${escapeHtml(c.title)}</strong>
+        </div>
+
+        <div class="custom-item-details">
+          <span>${c.qty} мест</span>
+          <span>${(c.weight_g / 1000).toFixed(2)} кг</span>
+          <span>${(c.volume_dm3 / 1000).toFixed(3)} м³</span>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        class="custom-remove-btn"
+        onclick="removeCustomItem(${i})"
+        aria-label="Удалить ${escapeHtml(c.title)}"
+        title="Удалить груз"
+      >
+        <span aria-hidden="true">×</span>
+        <span>Удалить</span>
+      </button>
+
+    </article>
+  `).join("");
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
+
+  function updateTripPreview(weightKg, volumeM3) {
+    const dirId = parseInt(document.getElementById("directionSelect").value, 10);
+    const box = document.getElementById("tripMatchBox");
+
+    const dirTrips = OPEN_TRIPS.filter(t => t.direction_id === dirId);
+
+    if (dirTrips.length === 0) {
+      box.className = "trip-match-box match-err";
+      box.innerHTML = "Нет открытых рейсов на это направление";
+      return;
+    }
+
+    if (weightKg <= 0 && volumeM3 <= 0) {
+      const first = dirTrips[0];
+
+      box.className = "trip-match-box";
+
+      box.innerHTML = `
+        Ближайший рейс <strong>#${first.id}</strong>
+        (${first.departure_at})
+        <br>
+        Свободно:
+        <strong>${first.free_w_kg.toFixed(1)} кг</strong> /
+        <strong>${first.free_v_m3.toFixed(2)} м³</strong>
+      `;
+
+      return;
+    }
+
+    const matchedIndex = dirTrips.findIndex(
+      t => t.free_w_kg >= weightKg && t.free_v_m3 >= volumeM3
+    );
+
+    if (matchedIndex === -1) {
+      box.className = "trip-match-box match-err";
+      box.innerHTML = "Груз превышает остаток на всех открытых рейсах этого направления";
+
+    } else if (matchedIndex === 0) {
+      const t = dirTrips[0];
+
+      box.className = "trip-match-box match-ok";
+
+      box.innerHTML = `
+        Помещается в ближайший
+        <strong>Рейс #${t.id}</strong>
+        (${t.departure_at})
+      `;
+
+    } else {
+      const skipped = dirTrips[0];
+      const t = dirTrips[matchedIndex];
+
+      box.className = "trip-match-box match-warn";
+
+      box.innerHTML = `
+        Рейс #${skipped.id} переполнен
+        (ост. ${skipped.free_w_kg.toFixed(0)} кг /
+        ${skipped.free_v_m3.toFixed(2)} м³)
+        <br>
+        Автоперенос на
+        <strong>Рейс #${t.id}</strong>
+        (${t.departure_at})
+      `;
+    }
+  }
+
+  async function recalcOrder() {
+    const items = collectItems();
+
+    const res = await fetch("/api/calculate", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({items})
+    });
+
+    const data = await res.json();
+
+    document.getElementById("sumWeight").textContent =
+      data.total_weight_kg + " кг";
+
+    document.getElementById("sumVolume").textContent =
+      data.total_volume_m3 + " м³";
+
+    document.getElementById("sumGoods").textContent =
+      data.goods_sum_rub + " ₽";
+
+    document.getElementById("sumDelivery").textContent =
+      data.delivery_cost_rub + " ₽";
+
+    document.getElementById("sumTotal").textContent =
+      data.total_sum_rub + " ₽";
+
+    const basisEl = document.getElementById("sumBasis");
+
+    basisEl.textContent = data.delivery_cost_rub > 0
+      ? (data.billing_basis === "weight" ? "по весу" : "по объёму")
+      : "";
+
+    updateTripPreview(data.total_weight_kg, data.total_volume_m3);
+  }
+
+  async function submitOrder() {
+    const resBox = document.getElementById("orderResult");
+
+    const payload = {
+      direction_id: document.getElementById("directionSelect").value,
+      customer_name: document.getElementById("customerName").value,
+      customer_contact: document.getElementById("customerContact").value,
+      items: collectItems()
+    };
+
+    const res = await fetch("/api/orders", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(payload)
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      resBox.innerHTML = `
+        <div class="alert-err">
+          ${data.detail || "Ошибка оформления"}
+        </div>
+      `;
+      return;
+    }
+
+    resBox.innerHTML = `
+      <div class="alert-ok">
+        Заявка <strong>${data.code}</strong> подтверждена!
+        Рейс <strong>#${data.trip_id}</strong>
+        (${data.departure_at}).
+        <br>
+        <a href="/track?code=${data.code}">
+          Открыть карточку заявки →
+        </a>
+      </div>
+    `;
+  }
+
+  updateTripPreview(0, 0);
+</script>
+
+{% endblock %}

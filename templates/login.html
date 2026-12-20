@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Вход в диспетчерскую — Северный Завоз{% endblock %}
+
+{% block content %}
+<section class="card auth-card">
+  <h1>Вход для диспетчера</h1>
+  {% if error %}
+    <div class="alert-err mb-16">Неверный логин или пароль.</div>
+  {% endif %}
+  <form method="post" action="/dispatch/login">
+    <div class="form-group">
+      <label>Логин</label>
+      <input type="text" name="username" value="dispatcher" class="input-full" required>
+    </div>
+    <div class="form-group">
+      <label>Пароль</label>
+      <input type="password" name="password" placeholder="Введите пароль" class="input-full" required>
+    </div>
+    <button type="submit" class="btn btn-primary">Войти в кабинет</button>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,121 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <link rel="icon" type="image/png"
+  href="/static/img/severny-zavoz-icon.png">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <meta name="theme-color" content="#0b2545">
+  <meta name="description" content="Северный Завоз — платформа грузовых перевозок из Якутска в северные улусы.">
+
+  <title>{% block title %}Северный Завоз{% endblock %}</title>
+
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body>
+
+  <header class="topbar site-header">
+    <div class="container topbar-inner header-inner">
+
+      <a href="/" class="brand">
+        <img
+        src="/static/img/severny-zavoz-icon.png"
+        alt="Северный Завоз"
+        class="brand-logo"
+        >
+
+        <div class="brand-text">
+          <div class="brand-title">Северный Завоз</div>
+          <div class="brand-sub">
+            Грузовые рейсы из Якутска в северные улусы
+          </div>
+        </div>
+      </a>
+
+      <button
+        class="mobile-menu-toggle"
+        id="mobileMenuToggle"
+        type="button"
+        aria-label="Открыть меню"
+        aria-expanded="false"
+        aria-controls="siteNav"
+      >
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+
+      <nav class="nav-links site-nav" id="siteNav">
+        <a href="/" class="nav-link">Оптовая витрина</a>
+        <a href="/track" class="nav-link">Статус заявки</a>
+        <a href="/dispatch" class="nav-link">Диспетчерская</a>
+      </nav>
+
+    </div>
+  </header>
+
+  <main class="container main-wrap">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+
+      <div class="footer-note">
+        Тарифы перевозки:
+        <strong>100 руб/кг</strong> или
+        <strong>25 000 руб/м³</strong>
+        (по большему значению).
+      </div>
+
+      <div class="footer-meta">
+        Вместимость фуры: 4 000 кг / 16 м³.
+      </div>
+
+      <div class="footer-copyright">
+        © Северный Завоз
+      </div>
+
+    </div>
+  </footer>
+
+  <script>
+    const menuToggle = document.getElementById("mobileMenuToggle");
+    const siteNav = document.getElementById("siteNav");
+
+    if (menuToggle && siteNav) {
+      function closeMenu() {
+        siteNav.classList.remove("is-open");
+        menuToggle.classList.remove("is-active");
+        menuToggle.setAttribute("aria-expanded", "false");
+        menuToggle.setAttribute("aria-label", "Открыть меню");
+      }
+
+      menuToggle.addEventListener("click", function () {
+        const isOpen = siteNav.classList.toggle("is-open");
+
+        menuToggle.classList.toggle("is-active", isOpen);
+        menuToggle.setAttribute("aria-expanded", String(isOpen));
+        menuToggle.setAttribute(
+          "aria-label",
+          isOpen ? "Закрыть меню" : "Открыть меню"
+        );
+      });
+
+      siteNav.querySelectorAll("a").forEach(function (link) {
+        link.addEventListener("click", closeMenu);
+      });
+
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") {
+          closeMenu();
+        }
+      });
+    }
+  </script>
+
+</body>
+</html>

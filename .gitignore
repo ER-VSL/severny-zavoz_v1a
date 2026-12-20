@@ -1,0 +1,31 @@
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Виртуальное окружение
+venv/
+.venv/
+env/
+
+# База данных и резервные копии
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+
+# Переменные окружения и секреты
+.env
+.env.*
+!.env.example
+
+# Редакторы
+.vscode/
+.idea/
+
+# Системные файлы
+.DS_Store
+Thumbs.db
+desktop.ini
+static/style.zip

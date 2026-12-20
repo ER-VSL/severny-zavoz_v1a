@@ -1,0 +1,10 @@
+python -m venv .venv
+# Активация в Windows (PowerShell):
+.venv\Scripts\Activate.ps1
+# Установка зависимостей:
+pip install -r requirements.txt
+# Запуск сервера:
+uvicorn app.main:app --reload
+
+
+http://127.0.0.1:8000
